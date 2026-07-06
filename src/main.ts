@@ -7,6 +7,7 @@ import type { Fortune } from "./data/fortunes";
 import { shareTitle, shareBody } from "./lib/share";
 import { SoundEngine, loadSoundPref, saveSoundPref } from "./lib/sound";
 import { requestMotion, onMotion } from "./lib/motion";
+import { mountCylinder, setCylinderEnergy, triggerCylinderEmit } from "./lib/cylinder";
 
 const SEEN_KEY = "siamsi:seen";
 const LAST_KEY = "siamsi:last";
@@ -17,6 +18,7 @@ const LAST_KEY = "siamsi:last";
 const MASH_SAMPLE: AccelSample = { x: 0, y: 29.8, z: 0 }; // ~20 energy/push — a few taps to emit
 const MOUSE_SAMPLE: AccelSample = { x: 0, y: 17.8, z: 0 }; // ~8 energy/push — several moves to emit
 const CLACK_FRACTION = 0.3; // "strong enough" to click during the shake phase
+const EMIT_ANIMATION_MS = 600; // matches the .cylinder--emit CSS animation duration
 
 function $<T extends HTMLElement>(sel: string): T {
   const el = document.querySelector<T>(sel);
@@ -37,6 +39,9 @@ const shakeFallback = $<HTMLElement>("#shake-fallback");
 const shakeInstant = $<HTMLElement>("#shake-instant");
 const btnMash = $<HTMLButtonElement>("#btn-mash");
 const btnDrawInstant = $<HTMLButtonElement>("#btn-draw-instant");
+
+const cylinderEl = $<HTMLElement>("#cylinder");
+mountCylinder(cylinderEl);
 
 const slipEl = $<HTMLElement>("#slip");
 const againNote = $<HTMLElement>("#again-note");
@@ -106,16 +111,22 @@ function reveal(no: number): void {
   stopShakePhase?.();
   stopShakePhase = null;
   const f = getFortune(no);
+  triggerCylinderEmit(cylinderEl);
   renderSlip(f);
   localStorage.setItem(LAST_KEY, String(no));
   sound.chime();
-  hide(screenShake);
-  show(screenSlip);
+  // give the "one stick slides up and out" animation a beat to play before swapping
+  // screens — skipped when the user has requested reduced motion.
+  window.setTimeout(() => {
+    hide(screenShake);
+    show(screenSlip);
+  }, reducedMotion ? 0 : EMIT_ANIMATION_MS);
 }
 
 // --- shake phase (shared by real motion + desktop fallback) ---
 function feedSample(acc: ReturnType<typeof createShakeAccumulator>, s: AccelSample): void {
   const energy = acc.push(s);
+  setCylinderEnergy(cylinderEl, energy, EMIT_THRESHOLD);
   if (energy >= EMIT_THRESHOLD * CLACK_FRACTION) sound.clack(energy);
   if (shouldEmit(energy, s)) reveal(drawStick(Math.random));
 }
@@ -124,6 +135,7 @@ function beginMotionShake(): void {
   hide(shakeFallback);
   hide(shakeInstant);
   show(shakeMotion);
+  setCylinderEnergy(cylinderEl, 0, EMIT_THRESHOLD);
   const acc = createShakeAccumulator();
   const unsubscribe = onMotion((s) => feedSample(acc, s));
   stopShakePhase = unsubscribe;

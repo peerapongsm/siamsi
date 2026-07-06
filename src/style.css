@@ -1,11 +1,536 @@
-/* stub — full styling arrives in Task 9 */
-body {
-  margin: 0;
-  font-family: "IBM Plex Sans Thai", sans-serif;
-  background: #a3202a;
-  color: #fff;
+/* src/style.css — temple red-gold visual craft for the เซียมซี app.
+   Mobile is the base (single vertical column); desktop is a genuinely
+   separate layout added under the min-width query below, not a scaled clone. */
+
+@import url("https://fonts.googleapis.com/css2?family=Chonburi&display=swap");
+
+:root {
+  --red-deep: #5c0f1a;
+  --red: #7c141f;
+  --red-bright: #9e2130;
+  --red-light: #c33e46;
+  --gold: #d3a54a;
+  --gold-bright: #f2d488;
+  --gold-dark: #8a6a26;
+  --ivory: #f7ecd1;
+  --ink: #2a130a;
+  --shadow: rgba(10, 2, 2, 0.55);
+
+  --font-display: "Chonburi", "IBM Plex Sans Thai", serif;
+  --font-body: "IBM Plex Sans Thai", sans-serif;
+
+  --gutter: 1.1rem;
+  --radius: 16px;
 }
 
-.hidden {
-  display: none;
+/* --- reset --- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  overflow-x: hidden; /* belt-and-suspenders: no horizontal scroll on either layout */
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-body);
+  color: var(--ivory);
+  background:
+    radial-gradient(ellipse at 50% -10%, var(--red-light) 0%, transparent 55%),
+    linear-gradient(180deg, var(--red) 0%, var(--red-deep) 65%, #3d0a12 100%);
+  position: relative;
+}
+
+/* faint gold lattice texture, evokes joss-paper / temple screens */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image:
+    repeating-linear-gradient(45deg, var(--gold) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(-45deg, var(--gold) 0 1px, transparent 1px 26px);
+  z-index: 0;
+}
+
+h1, h2, p, ul, input { margin: 0; }
+
+button {
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+
+img, svg { max-width: 100%; }
+
+/* --- app shell --- */
+#app {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+#app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem var(--gutter);
+  border-bottom: 1px solid rgba(211, 165, 74, 0.35);
+}
+
+#app-title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: 0.05em;
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+#btn-sound {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(211, 165, 74, 0.5);
+  color: var(--gold-bright);
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.8rem;
+}
+
+#btn-sound:hover { background: rgba(0, 0, 0, 0.32); }
+#btn-sound[aria-pressed="true"] { border-color: var(--gold-bright); color: var(--ivory); background: var(--gold-dark); }
+
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: var(--gutter);
+  gap: 1.25rem;
+}
+
+/* !important: several screens/sections below get an ID-selector `display: flex`
+   for layout, which otherwise outranks this class on specificity alone */
+.hidden { display: none !important; }
+
+/* --- generic button look: every button gets a background + rounded corners --- */
+#btn-start,
+#btn-draw-instant,
+#btn-mash,
+#btn-share,
+#btn-again,
+#btn-disclaimer-ok {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  padding: 0.95rem 1.4rem;
+  font-size: 1rem;
+  font-weight: 600;
+  transition: transform 120ms ease, filter 120ms ease, box-shadow 120ms ease;
+}
+
+#btn-start:active,
+#btn-draw-instant:active,
+#btn-mash:active,
+#btn-share:active,
+#btn-again:active,
+#btn-disclaimer-ok:active { transform: translateY(1px); }
+
+/* primary: the calls-to-action that move the ritual forward */
+#btn-start,
+#btn-draw-instant {
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold) 70%, var(--gold-dark));
+  color: var(--ink);
+  box-shadow: 0 6px 16px var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+#btn-start:hover, #btn-draw-instant:hover { filter: brightness(1.06); }
+
+/* the reduced-motion "เสี่ยงเลย" button gets the same primary treatment plus a
+   quiet ring so it reads as fully intentional, not a bare afterthought */
+#btn-draw-instant {
+  box-shadow: 0 0 0 3px rgba(242, 212, 136, 0.25), 0 6px 16px var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* secondary: repeatable / lower-stakes actions */
+#btn-mash,
+#btn-share,
+#btn-again,
+#btn-disclaimer-ok {
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--gold-bright);
+  border: 1px solid rgba(211, 165, 74, 0.55);
+}
+#btn-mash:hover, #btn-share:hover, #btn-again:hover, #btn-disclaimer-ok:hover {
+  background: rgba(0, 0, 0, 0.34);
+  border-color: var(--gold-bright);
+}
+
+/* --- disclaimer --- */
+#disclaimer {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(211, 165, 74, 0.5);
+  border-radius: var(--radius);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+#disclaimer p {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--ivory);
+  opacity: 0.9;
+}
+
+/* --- screen: intention --- */
+#screen-intention {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  flex: 1;
+  justify-content: center;
+  max-width: 32rem;
+  width: 100%;
+  margin-inline: auto;
+}
+
+#screen-intention label {
+  font-size: 0.9rem;
+  color: var(--gold-bright);
+}
+
+#intention-input {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.85rem 1rem;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--ivory);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(211, 165, 74, 0.45);
+  border-radius: 10px;
+}
+#intention-input:focus {
+  outline: none;
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 3px rgba(242, 212, 136, 0.2);
+}
+#intention-input::placeholder { color: rgba(247, 236, 209, 0.45); }
+
+/* --- screen: shake --- */
+#screen-shake {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  text-align: center;
+}
+
+#shake-motion, #shake-fallback, #shake-instant {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 28rem;
+}
+
+#shake-motion p, #fallback-hint {
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: rgba(247, 236, 209, 0.85);
+}
+
+/* --- เซียมซี cylinder: CSS-driven bamboo tube + sticks ---
+   #cylinder carries --energy (0..1, set from the shake accumulator) which
+   drives each .stick's live jostle via calc(); .cylinder--emit plays the
+   "one stick slides up and out" reveal animation on a specific stick. */
+#cylinder {
+  --energy: 0;
+  position: relative;
+  width: 150px;
+  height: 190px;
+  margin-inline: auto;
+}
+
+#cylinder::before {
+  /* the bamboo tube body */
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 118px;
+  height: 150px;
+  border-radius: 14px 14px 22px 22px;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0 3px, transparent 3px 16px),
+    linear-gradient(180deg, var(--red-light) 0%, var(--red) 55%, var(--red-deep) 100%);
+  box-shadow: 0 10px 24px var(--shadow), inset 0 3px 0 rgba(255, 255, 255, 0.15);
+  border: 2px solid var(--gold-dark);
+}
+
+#cylinder::after {
+  /* gold rim highlight at the tube mouth */
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 148px;
+  transform: translateX(-50%);
+  width: 122px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold-dark));
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.stick {
+  position: absolute;
+  left: 50%;
+  bottom: 60px;
+  width: 8px;
+  height: 130px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 45%, #b98a2e 100%);
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.2);
+  transform-origin: bottom center;
+  /* fan the sticks out by index (--i: 0..6, set in cylinder.ts), then add a
+     live wobble scaled by --energy: even sticks lean one way, odd the other */
+  --spread: calc((var(--i) - 3) * 9deg);
+  --sign: 1;
+  transform:
+    translateX(calc((var(--i) - 3) * 11px))
+    rotate(calc(var(--spread) + var(--sign) * var(--energy) * 16deg));
+  transition: transform 70ms ease-out;
+  z-index: 2;
+}
+.stick:nth-child(odd) { --sign: -1; }
+
+/* the reveal stick: front-and-center, slides up and out on emit */
+#cylinder.cylinder--emit .stick:nth-child(4) {
+  animation: stick-emit 600ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  z-index: 3;
+}
+
+@keyframes stick-emit {
+  0% { transform: translateX(0) translateY(0) rotate(0deg); }
+  55% { transform: translateX(-4px) translateY(-92px) rotate(-8deg); }
+  100% { transform: translateX(-4px) translateY(-150px) rotate(-14deg); opacity: 0; }
+}
+
+/* --- screen: slip (ใบเซียมซี) --- */
+#screen-slip {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+#slip {
+  position: relative;
+  width: 100%;
+  max-width: 26rem;
+  background: linear-gradient(180deg, var(--ivory), #efe0ba);
+  color: var(--ink);
+  border-radius: var(--radius);
+  border: 3px double var(--gold-dark);
+  padding: 1.75rem 1.5rem;
+  box-shadow: 0 16px 40px var(--shadow);
+  animation: slip-appear 420ms ease-out;
+}
+
+@keyframes slip-appear {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* the 签 (fortune-slip) seal, tucked in the corner like a temple stamp */
+#slip::before {
+  content: "签";
+  position: absolute;
+  top: -14px;
+  right: 18px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--ivory);
+  background: radial-gradient(circle at 35% 30%, var(--red-light), var(--red-deep));
+  border-radius: 50%;
+  border: 2px solid var(--gold-bright);
+  transform: rotate(8deg);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.slip-no {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  text-align: center;
+  color: var(--red);
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--gold-dark);
+}
+.slip-no::before, .slip-no::after {
+  content: "\25C6";
+  font-size: 0.6rem;
+  color: var(--gold-dark);
+  vertical-align: middle;
+  margin: 0 0.5rem;
+}
+
+.slip-verse {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  line-height: 2.1;
+  text-align: center;
+  color: var(--red-deep);
+  padding: 0.25rem 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px dashed var(--gold-dark);
+}
+
+/* the four readings + advice: plain <p> siblings styled uniformly since the
+   DOM doesn't tag them individually (readingRow() in main.ts emits <p><strong>) */
+#slip p:not(.slip-no):not(.slip-verse) {
+  font-size: 0.92rem;
+  line-height: 1.65;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid rgba(138, 106, 38, 0.25);
+}
+#slip p:not(.slip-no):not(.slip-verse):last-child { border-bottom: none; }
+#slip p:not(.slip-no):not(.slip-verse) strong {
+  display: inline-block;
+  min-width: 4.6rem;
+  color: var(--red);
+  font-weight: 700;
+}
+
+#again-note {
+  font-size: 0.85rem;
+  color: var(--gold-bright);
+  background: rgba(0, 0, 0, 0.25);
+  border-left: 3px solid var(--gold-bright);
+  padding: 0.6rem 0.9rem;
+  border-radius: 4px;
+  max-width: 26rem;
+  width: 100%;
+}
+
+#screen-slip > button {
+  max-width: 26rem;
+}
+
+/* --- footer --- */
+#app-footer {
+  text-align: center;
+  padding: 0.9rem var(--gutter) 1.4rem;
+}
+#app-footer p {
+  font-size: 0.72rem;
+  color: rgba(247, 236, 209, 0.55);
+}
+
+/* --- reduced motion: cut decorative motion, keep everything usable --- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* =========================================================================
+   DESKTOP — a genuinely different layout, not a scaled mobile clone:
+   framed viewport (decorative gold-lattice gutters), centered content column,
+   button groups go side-by-side instead of stacked full-width blocks.
+   ========================================================================= */
+@media (min-width: 900px) {
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    background:
+      linear-gradient(90deg, var(--red-deep) 0, transparent 64px, transparent calc(100% - 64px), var(--red-deep) 100%),
+      repeating-linear-gradient(180deg, rgba(211, 165, 74, 0.16) 0 2px, transparent 2px 34px);
+    background-blend-mode: normal;
+    -webkit-mask-image: linear-gradient(90deg, black 0 64px, transparent 64px calc(100% - 64px), black calc(100% - 64px) 100%);
+    mask-image: linear-gradient(90deg, black 0 64px, transparent 64px calc(100% - 64px), black calc(100% - 64px) 100%);
+  }
+
+  main {
+    padding: 2.5rem 3rem 3rem;
+  }
+
+  #app-header {
+    padding: 1.25rem 4rem;
+  }
+
+  #app-title { font-size: 1.9rem; }
+
+  #screen-intention {
+    max-width: 26rem;
+  }
+
+  #btn-start,
+  #btn-draw-instant,
+  #btn-mash,
+  #btn-disclaimer-ok {
+    width: auto;
+    min-width: 14rem;
+    margin-inline: auto;
+    padding: 0.9rem 2.4rem;
+  }
+
+  #cylinder {
+    width: 210px;
+    height: 260px;
+    transform: scale(1.05);
+  }
+  #cylinder::before { width: 160px; height: 200px; }
+  #cylinder::after { width: 166px; bottom: 198px; }
+  .stick { height: 175px; bottom: 82px; }
+
+  #shake-motion p, #fallback-hint {
+    font-size: 1.05rem;
+    max-width: 26rem;
+  }
+
+  #slip {
+    max-width: 30rem;
+    padding: 2.5rem 2.75rem;
+  }
+
+  .slip-verse { font-size: 1.15rem; }
+
+  /* #slip and #again-note stay full-width above; #btn-share + #btn-again
+     move from a stacked mobile column into a side-by-side row */
+  #screen-slip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 12rem));
+    justify-content: center;
+    align-items: start;
+    gap: 1rem;
+  }
+  #slip, #again-note {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  #btn-share, #btn-again {
+    width: auto;
+  }
 }
