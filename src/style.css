@@ -1,7 +1,11 @@
-/* stub — full styling arrives in Task 8 */
+/* stub — full styling arrives in Task 9 */
 body {
   margin: 0;
   font-family: "IBM Plex Sans Thai", sans-serif;
   background: #a3202a;
   color: #fff;
+}
+
+.hidden {
+  display: none;
 }

@@ -1,5 +1,241 @@
-// stub — full app logic arrives in later tasks
-const app = document.querySelector<HTMLDivElement>("#app");
-if (app) {
-  app.textContent = "เซียมซี";
+// src/main.ts — 3-screen state machine wiring the pure logic (Tasks 3-7) into the live app.
+import type { AccelSample } from "./lib/shakeDetector";
+import { createShakeAccumulator } from "./lib/shakeDetector";
+import { shouldEmit, EMIT_THRESHOLD } from "./lib/emitGate";
+import { drawStick, getFortune } from "./lib/fortune";
+import type { Fortune } from "./data/fortunes";
+import { shareTitle, shareBody } from "./lib/share";
+import { SoundEngine, loadSoundPref, saveSoundPref } from "./lib/sound";
+import { requestMotion, onMotion } from "./lib/motion";
+
+const SEEN_KEY = "siamsi:seen";
+const LAST_KEY = "siamsi:last";
+
+// Synthetic accel shapes for the desktop fallback: a pour-tilt sample (z≈0 so
+// isPourAngle() reads true) with enough magnitude that repeated pushes cross
+// EMIT_THRESHOLD through the SAME accumulator + shouldEmit() used by real motion.
+const MASH_SAMPLE: AccelSample = { x: 0, y: 29.8, z: 0 }; // ~20 energy/push — a few taps to emit
+const MOUSE_SAMPLE: AccelSample = { x: 0, y: 17.8, z: 0 }; // ~8 energy/push — several moves to emit
+const CLACK_FRACTION = 0.3; // "strong enough" to click during the shake phase
+
+function $<T extends HTMLElement>(sel: string): T {
+  const el = document.querySelector<T>(sel);
+  if (!el) throw new Error(`missing element ${sel}`);
+  return el;
 }
+
+const screenIntention = $<HTMLElement>("#screen-intention");
+const screenShake = $<HTMLElement>("#screen-shake");
+const screenSlip = $<HTMLElement>("#screen-slip");
+
+const disclaimer = $<HTMLElement>("#disclaimer");
+const btnDisclaimerOk = $<HTMLButtonElement>("#btn-disclaimer-ok");
+const btnStart = $<HTMLButtonElement>("#btn-start");
+
+const shakeMotion = $<HTMLElement>("#shake-motion");
+const shakeFallback = $<HTMLElement>("#shake-fallback");
+const shakeInstant = $<HTMLElement>("#shake-instant");
+const btnMash = $<HTMLButtonElement>("#btn-mash");
+const btnDrawInstant = $<HTMLButtonElement>("#btn-draw-instant");
+
+const slipEl = $<HTMLElement>("#slip");
+const againNote = $<HTMLElement>("#again-note");
+const btnShare = $<HTMLButtonElement>("#btn-share");
+const btnAgain = $<HTMLButtonElement>("#btn-again");
+
+const btnSound = $<HTMLButtonElement>("#btn-sound");
+
+const sound = new SoundEngine();
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let currentFortune: Fortune | null = null;
+let motionGranted = false;
+let stopShakePhase: (() => void) | null = null;
+let againArmed = false;
+
+function show(el: HTMLElement): void { el.classList.remove("hidden"); }
+function hide(el: HTMLElement): void { el.classList.add("hidden"); }
+
+// --- disclaimer (first visit) ---
+function initDisclaimer(): void {
+  if (localStorage.getItem(SEEN_KEY) === "1") {
+    hide(disclaimer);
+  } else {
+    show(disclaimer);
+    localStorage.setItem(SEEN_KEY, "1");
+  }
+}
+btnDisclaimerOk.addEventListener("click", () => hide(disclaimer));
+
+// --- slip rendering (DOM built directly — no innerHTML, even though FORTUNES is static/trusted) ---
+function readingRow(label: string, value: string): HTMLParagraphElement {
+  const p = document.createElement("p");
+  const strong = document.createElement("strong");
+  strong.textContent = label;
+  p.append(strong, ` ${value}`);
+  return p;
+}
+
+function renderSlip(f: Fortune): void {
+  currentFortune = f;
+  slipEl.replaceChildren();
+
+  const no = document.createElement("p");
+  no.className = "slip-no";
+  no.textContent = `ใบที่ ${f.no} · เกรด${f.grade}`;
+  slipEl.append(no);
+
+  const verse = document.createElement("p");
+  verse.className = "slip-verse";
+  f.verse.forEach((line, i) => {
+    if (i > 0) verse.append(document.createElement("br"));
+    verse.append(document.createTextNode(line));
+  });
+  slipEl.append(verse);
+
+  slipEl.append(
+    readingRow("โชคลาภ", f.luck),
+    readingRow("ความรัก", f.love),
+    readingRow("สุขภาพ", f.health),
+    readingRow("การงาน", f.work),
+    readingRow("คำแนะนำ", f.advice),
+  );
+}
+
+function reveal(no: number): void {
+  stopShakePhase?.();
+  stopShakePhase = null;
+  const f = getFortune(no);
+  renderSlip(f);
+  localStorage.setItem(LAST_KEY, String(no));
+  sound.chime();
+  hide(screenShake);
+  show(screenSlip);
+}
+
+// --- shake phase (shared by real motion + desktop fallback) ---
+function feedSample(acc: ReturnType<typeof createShakeAccumulator>, s: AccelSample): void {
+  const energy = acc.push(s);
+  if (energy >= EMIT_THRESHOLD * CLACK_FRACTION) sound.clack(energy);
+  if (shouldEmit(energy, s)) reveal(drawStick(Math.random));
+}
+
+function beginMotionShake(): void {
+  hide(shakeFallback);
+  hide(shakeInstant);
+  show(shakeMotion);
+  const acc = createShakeAccumulator();
+  const unsubscribe = onMotion((s) => feedSample(acc, s));
+  stopShakePhase = unsubscribe;
+}
+
+function beginFallbackShake(): void {
+  hide(shakeMotion);
+  hide(shakeInstant);
+  show(shakeFallback);
+  const acc = createShakeAccumulator();
+
+  const onMash = () => feedSample(acc, MASH_SAMPLE);
+  const onMouseMove = () => feedSample(acc, MOUSE_SAMPLE);
+  const onKeydown = (e: KeyboardEvent) => {
+    if (e.code === "Space") { e.preventDefault(); feedSample(acc, MASH_SAMPLE); }
+  };
+
+  btnMash.addEventListener("click", onMash);
+  window.addEventListener("mousemove", onMouseMove);
+  window.addEventListener("keydown", onKeydown);
+
+  stopShakePhase = () => {
+    btnMash.removeEventListener("click", onMash);
+    window.removeEventListener("mousemove", onMouseMove);
+    window.removeEventListener("keydown", onKeydown);
+  };
+}
+
+function beginInstantDraw(): void {
+  hide(shakeMotion);
+  hide(shakeFallback);
+  show(shakeInstant);
+  const onDraw = () => reveal(drawStick(Math.random));
+  btnDrawInstant.addEventListener("click", onDraw);
+  stopShakePhase = () => btnDrawInstant.removeEventListener("click", onDraw);
+}
+
+function enterShakePhase(): void {
+  show(screenShake);
+  if (reducedMotion) { beginInstantDraw(); return; }
+  if (motionGranted) beginMotionShake();
+  else beginFallbackShake();
+}
+
+// --- #btn-start: request permission (once) then enter the shake phase ---
+btnStart.addEventListener("click", async () => {
+  hide(disclaimer);
+  hide(screenIntention);
+
+  if (reducedMotion) { enterShakePhase(); return; }
+
+  const perm = await requestMotion();
+  motionGranted = perm === "granted";
+  enterShakePhase();
+});
+
+// --- #btn-again: soft note, then loop back into the shake/instant flow ---
+btnAgain.addEventListener("click", () => {
+  if (!againArmed) {
+    againArmed = true;
+    show(againNote);
+    return;
+  }
+  againArmed = false;
+  hide(againNote);
+  localStorage.removeItem(LAST_KEY);
+  hide(screenSlip);
+  enterShakePhase();
+});
+
+// --- share ---
+btnShare.addEventListener("click", async () => {
+  if (!currentFortune) return;
+  const title = shareTitle(currentFortune);
+  const text = shareBody(currentFortune);
+  if (navigator.share) {
+    try { await navigator.share({ title, text }); return; } catch { /* cancelled — fall through to clipboard */ }
+  }
+  try { await navigator.clipboard.writeText(`${title}\n${text}`); } catch { /* clipboard unavailable — no-op */ }
+});
+
+// --- sound toggle + first-gesture resume (fleet convention) ---
+function updateSoundButton(): void {
+  btnSound.textContent = sound.enabled ? "เสียง: เปิด" : "เสียง: ปิด";
+  btnSound.setAttribute("aria-pressed", String(sound.enabled));
+}
+sound.setEnabled(loadSoundPref());
+updateSoundButton();
+
+btnSound.addEventListener("click", () => {
+  const next = !sound.enabled;
+  sound.setEnabled(next);
+  saveSoundPref(next);
+  updateSoundButton();
+});
+
+function onFirstPointerDown(): void {
+  sound.resume();
+  window.removeEventListener("pointerdown", onFirstPointerDown);
+}
+window.addEventListener("pointerdown", onFirstPointerDown);
+
+// --- init: resume last drawn slip on reload, else show the intention screen ---
+function init(): void {
+  const lastNo = Number(localStorage.getItem(LAST_KEY));
+  if (Number.isInteger(lastNo) && lastNo >= 1 && lastNo <= 28) {
+    renderSlip(getFortune(lastNo));
+    hide(screenIntention);
+    hide(screenShake);
+    show(screenSlip);
+    return;
+  }
+  initDisclaimer();
+}
+init();

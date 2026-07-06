@@ -14,7 +14,53 @@
     data-website-id="3f09453d-0b39-443e-8845-5e65611cc58a"></script>
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <header id="app-header">
+      <span id="app-title">เซียมซี</span>
+      <button id="btn-sound" type="button" aria-pressed="false">เสียง: ปิด</button>
+    </header>
+
+    <main>
+      <section id="screen-intention">
+        <div id="disclaimer">
+          <p>เพื่อความบันเทิงและสืบสานวัฒนธรรม ไม่ใช่คำพยากรณ์จริง</p>
+          <button id="btn-disclaimer-ok" type="button">เข้าใจแล้ว</button>
+        </div>
+
+        <label for="intention-input">ตั้งจิตอธิษฐานในใจ (ไม่บันทึกข้อความนี้)</label>
+        <input id="intention-input" type="text" autocomplete="off" placeholder="เช่น เรื่องการงาน การเงิน ความรัก..." />
+
+        <button id="btn-start" type="button">เริ่มเสี่ยง</button>
+      </section>
+
+      <section id="screen-shake" class="hidden">
+        <div id="shake-motion">
+          <div id="cylinder" aria-hidden="true"></div>
+          <p>เขย่ามือถือแรง ๆ แล้วเอียงคว่ำลงเหมือนเทติ้วออกจากกระบอก</p>
+        </div>
+
+        <div id="shake-fallback" class="hidden">
+          <p id="fallback-hint">ไม่พบเซ็นเซอร์เขย่า — ขยับเมาส์ กดปุ่มรัว ๆ หรือกด Spacebar แทนการเขย่า</p>
+          <button id="btn-mash" type="button">เขย่า (แตะรัว ๆ)</button>
+        </div>
+
+        <div id="shake-instant" class="hidden">
+          <button id="btn-draw-instant" type="button">เสี่ยงเลย</button>
+        </div>
+      </section>
+
+      <section id="screen-slip" class="hidden">
+        <div id="slip"></div>
+        <p id="again-note" class="hidden">โบราณว่าเสี่ยงครั้งเดียว หากจะเสี่ยงอีกครั้งกรุณากดยืนยัน</p>
+        <button id="btn-share" type="button">แชร์</button>
+        <button id="btn-again" type="button">เสี่ยงอีกครั้ง</button>
+      </section>
+    </main>
+
+    <footer id="app-footer">
+      <p>เพื่อความบันเทิงและสืบสานวัฒนธรรม ไม่ใช่คำพยากรณ์จริง</p>
+    </footer>
+  </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
