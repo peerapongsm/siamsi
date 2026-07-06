@@ -7,7 +7,7 @@ import type { Fortune } from "./data/fortunes";
 import { shareTitle, shareBody } from "./lib/share";
 import { SoundEngine, loadSoundPref, saveSoundPref } from "./lib/sound";
 import { requestMotion, onMotion } from "./lib/motion";
-import { mountCylinder, setCylinderEnergy, triggerCylinderEmit } from "./lib/cylinder";
+import { mountCylinder, setCylinderEnergy, triggerCylinderEmit, resetCylinderEmit } from "./lib/cylinder";
 
 const SEEN_KEY = "siamsi:seen";
 const LAST_KEY = "siamsi:last";
@@ -135,6 +135,7 @@ function beginMotionShake(): void {
   hide(shakeFallback);
   hide(shakeInstant);
   show(shakeMotion);
+  resetCylinderEmit(cylinderEl);
   setCylinderEnergy(cylinderEl, 0, EMIT_THRESHOLD);
   const acc = createShakeAccumulator();
   const unsubscribe = onMotion((s) => feedSample(acc, s));
@@ -145,6 +146,7 @@ function beginFallbackShake(): void {
   hide(shakeMotion);
   hide(shakeInstant);
   show(shakeFallback);
+  resetCylinderEmit(cylinderEl);
   const acc = createShakeAccumulator();
 
   const onMash = () => feedSample(acc, MASH_SAMPLE);
@@ -168,6 +170,7 @@ function beginInstantDraw(): void {
   hide(shakeMotion);
   hide(shakeFallback);
   show(shakeInstant);
+  resetCylinderEmit(cylinderEl);
   const onDraw = () => reveal(drawStick(Math.random));
   btnDrawInstant.addEventListener("click", onDraw);
   stopShakePhase = () => btnDrawInstant.removeEventListener("click", onDraw);

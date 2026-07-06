@@ -27,3 +27,9 @@ export function triggerCylinderEmit(el: HTMLElement): void {
   void el.offsetWidth; // force reflow so re-adding the class restarts the animation
   el.classList.add("cylinder--emit");
 }
+
+/** Clear the reveal animation's end state. Call at the start of each new shake round
+ * so the emitted stick returns to normal jostling instead of staying flown-away. */
+export function resetCylinderEmit(el: HTMLElement): void {
+  el.classList.remove("cylinder--emit");
+}
