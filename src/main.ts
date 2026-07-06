@@ -19,6 +19,11 @@ const MASH_SAMPLE: AccelSample = { x: 0, y: 29.8, z: 0 }; // ~20 energy/push —
 const MOUSE_SAMPLE: AccelSample = { x: 0, y: 17.8, z: 0 }; // ~8 energy/push — several moves to emit
 const CLACK_FRACTION = 0.3; // "strong enough" to click during the shake phase
 const EMIT_ANIMATION_MS = 600; // matches the .cylinder--emit CSS animation duration
+// Desktop browsers (incl. headless Chrome) expose a DeviceMotionEvent constructor even with
+// no accelerometer hardware, so requestMotion() reports "granted" but no devicemotion event
+// ever fires. Give real sensors this long to prove themselves before auto-switching to the
+// mash/mouse/spacebar fallback so desktop users are never stuck on the shake screen.
+const MOTION_TIMEOUT_MS = 5000;
 
 function $<T extends HTMLElement>(sel: string): T {
   const el = document.querySelector<T>(sel);
@@ -138,8 +143,26 @@ function beginMotionShake(): void {
   resetCylinderEmit(cylinderEl);
   setCylinderEnergy(cylinderEl, 0, EMIT_THRESHOLD);
   const acc = createShakeAccumulator();
-  const unsubscribe = onMotion((s) => feedSample(acc, s));
-  stopShakePhase = unsubscribe;
+  let motionReceived = false;
+
+  const unsubscribe = onMotion((s) => {
+    motionReceived = true;
+    if (timeoutId !== null) { window.clearTimeout(timeoutId); timeoutId = null; }
+    feedSample(acc, s);
+  });
+
+  let timeoutId: number | null = window.setTimeout(() => {
+    timeoutId = null;
+    if (!motionReceived) {
+      unsubscribe();
+      beginFallbackShake();
+    }
+  }, MOTION_TIMEOUT_MS);
+
+  stopShakePhase = () => {
+    if (timeoutId !== null) { window.clearTimeout(timeoutId); timeoutId = null; }
+    unsubscribe();
+  };
 }
 
 function beginFallbackShake(): void {
