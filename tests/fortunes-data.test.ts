@@ -22,4 +22,16 @@ describe("FORTUNES data integrity", () => {
       expect(bad.test(blob), `lottery/number leak in #${f.no}`).toBe(false);
     }
   });
+  it("has exactly 28 fortunes numbered 1–28 uniquely", () => {
+    expect(FORTUNES).toHaveLength(28);
+    const nos = FORTUNES.map((f) => f.no).sort((a, b) => a - b);
+    expect(nos).toEqual(Array.from({ length: 28 }, (_, i) => i + 1));
+  });
+  it("has a temple-like grade spread (more กลาง than extremes)", () => {
+    const count = (g: string) => FORTUNES.filter((f) => f.grade === g).length;
+    expect(count("กลาง")).toBeGreaterThan(count("บน"));
+    expect(count("กลาง")).toBeGreaterThan(count("ล่าง"));
+    expect(count("บน")).toBeGreaterThan(0);
+    expect(count("ล่าง")).toBeGreaterThan(0);
+  });
 });
