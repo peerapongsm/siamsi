@@ -7,7 +7,7 @@ import { drawStick, getFortune } from "./lib/fortune";
 import type { Fortune } from "./data/fortunes";
 import { shareTitle, shareBody } from "./lib/share";
 import { SoundEngine, loadSoundPref, saveSoundPref } from "./lib/sound";
-import { requestMotion, onMotion } from "./lib/motion";
+import { requestMotion, onMotion, isMobileDevice } from "./lib/motion";
 import { mountCylinder, setCylinderEnergy, triggerCylinderEmit, resetCylinderEmit } from "./lib/cylinder";
 
 const SEEN_KEY = "siamsi:seen";
@@ -45,6 +45,8 @@ const shakeFallback = $<HTMLElement>("#shake-fallback");
 const shakeInstant = $<HTMLElement>("#shake-instant");
 const btnMash = $<HTMLButtonElement>("#btn-mash");
 const btnDrawInstant = $<HTMLButtonElement>("#btn-draw-instant");
+const shakeDenied = $<HTMLElement>("#shake-denied");
+const btnRetryMotion = $<HTMLButtonElement>("#btn-retry-motion");
 const shakeProgress = $<HTMLElement>("#shake-progress");
 const shakeProgressFill = $<HTMLElement>("#shake-progress-fill");
 const shakeProgressHint = $<HTMLElement>("#shake-progress-hint");
@@ -61,6 +63,9 @@ const btnSound = $<HTMLButtonElement>("#btn-sound");
 
 const sound = new SoundEngine();
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Mobile devices must use real gyro/accelerometer shaking — the tap/mouse/spacebar
+// fallback below only ever applies to desktop, where there's no motion hardware to use.
+const isMobile = isMobileDevice();
 
 let currentFortune: Fortune | null = null;
 let motionGranted = false;
@@ -158,6 +163,7 @@ function feedSample(
 function beginMotionShake(): void {
   hide(shakeFallback);
   hide(shakeInstant);
+  hide(shakeDenied);
   show(shakeMotion);
   show(shakeProgress);
   show(shakeProgressHint);
@@ -178,7 +184,10 @@ function beginMotionShake(): void {
     timeoutId = null;
     if (!motionReceived) {
       unsubscribe();
-      beginFallbackShake();
+      // Mobile devices must keep using real gyro/accelerometer input — never
+      // silently drop them into the tap/mouse/spacebar fallback below.
+      if (isMobile) beginMotionDenied();
+      else beginFallbackShake();
     }
   }, MOTION_TIMEOUT_MS);
 
@@ -188,9 +197,37 @@ function beginMotionShake(): void {
   };
 }
 
+// --- mobile-only: no motion signal arrived (permission denied / sensor unsupported) —
+// offer a retry instead of ever falling back to tap/mouse/spacebar on a phone. ---
+function beginMotionDenied(): void {
+  hide(shakeMotion);
+  hide(shakeFallback);
+  hide(shakeInstant);
+  hide(shakeProgress);
+  hide(shakeProgressHint);
+  show(shakeDenied);
+  resetCylinderEmit(cylinderEl);
+
+  const onRetry = async () => {
+    btnRetryMotion.disabled = true;
+    const perm = await requestMotion();
+    motionGranted = perm === "granted";
+    btnRetryMotion.disabled = false;
+    if (motionGranted) {
+      btnRetryMotion.removeEventListener("click", onRetry);
+      hide(shakeDenied);
+      beginMotionShake();
+    }
+    // still not granted — stay on this screen so the user can retry again
+  };
+  btnRetryMotion.addEventListener("click", onRetry);
+  stopShakePhase = () => btnRetryMotion.removeEventListener("click", onRetry);
+}
+
 function beginFallbackShake(): void {
   hide(shakeMotion);
   hide(shakeInstant);
+  hide(shakeDenied);
   show(shakeFallback);
   show(shakeProgress);
   show(shakeProgressHint);
@@ -219,6 +256,7 @@ function beginFallbackShake(): void {
 function beginInstantDraw(): void {
   hide(shakeMotion);
   hide(shakeFallback);
+  hide(shakeDenied);
   hide(shakeProgress);
   hide(shakeProgressHint);
   show(shakeInstant);
@@ -231,7 +269,10 @@ function beginInstantDraw(): void {
 function enterShakePhase(): void {
   show(screenShake);
   if (reducedMotion) { beginInstantDraw(); return; }
-  if (motionGranted) beginMotionShake();
+  if (motionGranted) { beginMotionShake(); return; }
+  // No motion permission yet: mobile devices retry for real gyro input, desktop
+  // browsers (no motion hardware to grant) get the tap/mouse/spacebar fallback.
+  if (isMobile) beginMotionDenied();
   else beginFallbackShake();
 }
 
