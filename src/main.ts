@@ -2,6 +2,7 @@
 import type { AccelSample } from "./lib/shakeDetector";
 import { createShakeAccumulator } from "./lib/shakeDetector";
 import { shouldEmit, EMIT_THRESHOLD } from "./lib/emitGate";
+import { randomShakeDuration, createHardShakeTimer } from "./lib/shakeGate";
 import { drawStick, getFortune } from "./lib/fortune";
 import type { Fortune } from "./data/fortunes";
 import { shareTitle, shareBody } from "./lib/share";
@@ -44,6 +45,9 @@ const shakeFallback = $<HTMLElement>("#shake-fallback");
 const shakeInstant = $<HTMLElement>("#shake-instant");
 const btnMash = $<HTMLButtonElement>("#btn-mash");
 const btnDrawInstant = $<HTMLButtonElement>("#btn-draw-instant");
+const shakeProgress = $<HTMLElement>("#shake-progress");
+const shakeProgressFill = $<HTMLElement>("#shake-progress-fill");
+const shakeProgressHint = $<HTMLElement>("#shake-progress-hint");
 
 const cylinderEl = $<HTMLElement>("#cylinder");
 mountCylinder(cylinderEl);
@@ -129,26 +133,45 @@ function reveal(no: number): void {
 }
 
 // --- shake phase (shared by real motion + desktop fallback) ---
-function feedSample(acc: ReturnType<typeof createShakeAccumulator>, s: AccelSample): void {
+// The energy+tilt gate (emitGate.ts) alone can fire off a single strong burst,
+// so a hard-shake timer (shakeGate.ts) additionally requires a randomized
+// 3-6s stretch of "shaking hard" (see HARD_SHAKE_FRACTION) before a reveal
+// is allowed — the last qualifying sample is still what triggers it.
+function setShakeProgress(fraction: number): void {
+  const pct = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+  shakeProgressFill.style.width = `${pct}%`;
+}
+
+function feedSample(
+  acc: ReturnType<typeof createShakeAccumulator>,
+  timer: ReturnType<typeof createHardShakeTimer>,
+  s: AccelSample,
+): void {
   const energy = acc.push(s);
   setCylinderEnergy(cylinderEl, energy, EMIT_THRESHOLD);
   if (energy >= EMIT_THRESHOLD * CLACK_FRACTION) sound.clack(energy);
-  if (shouldEmit(energy, s)) reveal(drawStick(Math.random));
+  const { ready } = timer.update(energy, EMIT_THRESHOLD, performance.now());
+  setShakeProgress(timer.elapsedMs / timer.requiredMs);
+  if (ready && shouldEmit(energy, s)) reveal(drawStick(Math.random));
 }
 
 function beginMotionShake(): void {
   hide(shakeFallback);
   hide(shakeInstant);
   show(shakeMotion);
+  show(shakeProgress);
+  show(shakeProgressHint);
+  setShakeProgress(0);
   resetCylinderEmit(cylinderEl);
   setCylinderEnergy(cylinderEl, 0, EMIT_THRESHOLD);
   const acc = createShakeAccumulator();
+  const timer = createHardShakeTimer(randomShakeDuration());
   let motionReceived = false;
 
   const unsubscribe = onMotion((s) => {
     motionReceived = true;
     if (timeoutId !== null) { window.clearTimeout(timeoutId); timeoutId = null; }
-    feedSample(acc, s);
+    feedSample(acc, timer, s);
   });
 
   let timeoutId: number | null = window.setTimeout(() => {
@@ -169,13 +192,17 @@ function beginFallbackShake(): void {
   hide(shakeMotion);
   hide(shakeInstant);
   show(shakeFallback);
+  show(shakeProgress);
+  show(shakeProgressHint);
+  setShakeProgress(0);
   resetCylinderEmit(cylinderEl);
   const acc = createShakeAccumulator();
+  const timer = createHardShakeTimer(randomShakeDuration());
 
-  const onMash = () => feedSample(acc, MASH_SAMPLE);
-  const onMouseMove = () => feedSample(acc, MOUSE_SAMPLE);
+  const onMash = () => feedSample(acc, timer, MASH_SAMPLE);
+  const onMouseMove = () => feedSample(acc, timer, MOUSE_SAMPLE);
   const onKeydown = (e: KeyboardEvent) => {
-    if (e.code === "Space") { e.preventDefault(); feedSample(acc, MASH_SAMPLE); }
+    if (e.code === "Space") { e.preventDefault(); feedSample(acc, timer, MASH_SAMPLE); }
   };
 
   btnMash.addEventListener("click", onMash);
@@ -192,6 +219,8 @@ function beginFallbackShake(): void {
 function beginInstantDraw(): void {
   hide(shakeMotion);
   hide(shakeFallback);
+  hide(shakeProgress);
+  hide(shakeProgressHint);
   show(shakeInstant);
   resetCylinderEmit(cylinderEl);
   const onDraw = () => reveal(drawStick(Math.random));
